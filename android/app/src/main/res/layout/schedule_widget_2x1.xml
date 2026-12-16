@@ -1,46 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget design: Віджети/*.png (Figma). Texts and colors are set in ScheduleWidgetProvider. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="horizontal"
-    android:gravity="center_vertical"
+    android:gravity="center"
     android:padding="10dp"
     android:background="@drawable/widget_background">
-    <TextClock
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:format24Hour="HH:mm"
-        android:format12Hour="hh:mm"
-        android:textColor="#F4F6FC"
-        android:textSize="25sp"
-        android:textStyle="bold" />
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:layout_marginStart="10dp"
-        android:orientation="vertical">
-        <TextView
-            android:id="@+id/widget_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="#F4F6FC"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-        <TextView
-            android:id="@+id/widget_next_change"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="2"
-            android:textColor="#BCC6DA"
-            android:textSize="11sp" />
-    </LinearLayout>
-    <ImageButton
-        android:id="@+id/widget_refresh"
+    <ImageView
+        android:id="@+id/widget_icon"
         android:layout_width="30dp"
         android:layout_height="30dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Оновити графік"
-        android:src="@android:drawable/ic_popup_sync" />
+        android:contentDescription="Стан світла"
+        android:src="@drawable/ic_widget_plug" />
+    <TextView
+        android:id="@+id/widget_short"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="10sp"
+        android:autoSizeMaxTextSize="22sp"
+        android:autoSizeStepGranularity="1sp" />
 </LinearLayout>

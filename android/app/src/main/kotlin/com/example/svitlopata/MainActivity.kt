@@ -2,7 +2,6 @@ package com.example.svitlopata
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -42,19 +41,7 @@ class MainActivity : FlutterActivity() {
             "svitlopata/widget"
         ).setMethodCallHandler { call, result ->
             if (call.method == "update") {
-                val arguments = call.arguments as? Map<*, *>
-                val preferences = getSharedPreferences(
-                    "FlutterSharedPreferences",
-                    Context.MODE_PRIVATE
-                )
-                val editor = preferences.edit()
-                editor.putString("flutter.widget_status", arguments?.get("status") as? String ?: "")
-                editor.putString("flutter.widget_next_change", arguments?.get("nextChange") as? String ?: "")
-                editor.putString("flutter.widget_detail", arguments?.get("detail") as? String ?: "")
-                editor.putString("flutter.widget_updated", arguments?.get("updated") as? String ?: "")
-                editor.putString("flutter.widget_timeline", arguments?.get("timeline") as? String ?: "")
-                editor.apply()
-
+                // Data is already in SharedPreferences (saveWidgetData in Dart).
                 val manager = AppWidgetManager.getInstance(this)
                 val component = ComponentName(this, ScheduleWidgetProvider::class.java)
                 val ids = manager.getAppWidgetIds(component)

@@ -12,6 +12,7 @@ import 'package:svitlopata/app/config/app_config.dart';
 import 'package:svitlopata/core/time/kyiv_time.dart';
 import 'package:svitlopata/features/places/data/saved_location_store.dart';
 import 'package:svitlopata/features/schedule/data/models/schedule_snapshot.dart';
+import 'package:svitlopata/features/schedule/data/widget_data.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
@@ -30,11 +31,13 @@ void _backgroundWidgetDispatcher() {
           .map((location) => location.subqueue)
           .where((subqueue) => RegExp(r'^[1-6]\.[12]$').hasMatch(subqueue))
           .toSet()
-          .take(12)
+          .take(11)
           .toList(growable: false);
       if (subqueues.isEmpty) {
         return true;
       }
+      timezone_data.initializeTimeZones();
+      final requested = {...subqueues, waterSubqueue}.toList(growable: false);
 
       final date = scheduleDateKey(kyivDateForDay(0));
       final dio = Dio(
@@ -47,7 +50,7 @@ void _backgroundWidgetDispatcher() {
       final response = await dio.get<Object?>(
         '/api/v1/schedules',
         queryParameters: {
-          'subqueues': subqueues.join(','),
+          'subqueues': requested.join(','),
           'date': date,
         },
       );
@@ -61,6 +64,7 @@ void _backgroundWidgetDispatcher() {
       }
 
       ScheduleSnapshot? primarySnapshot;
+      ScheduleSnapshot? waterSnapshot;
       for (final item in results) {
         if (item is! Map<String, dynamic>) {
           continue;
@@ -78,28 +82,13 @@ void _backgroundWidgetDispatcher() {
           )) {
             primarySnapshot = snapshot;
           }
+          if (subqueue == waterSubqueue) {
+            waterSnapshot = snapshot;
+          }
         }
       }
       if (primarySnapshot != null) {
-        await preferences.setString(
-          'flutter.widget_status',
-          switch (primarySnapshot.statusCode) {
-            ScheduleStatus.on => 'Світло є',
-            ScheduleStatus.off => 'Світла немає',
-            ScheduleStatus.unpublished => 'Графік не опубліковано',
-            ScheduleStatus.unknown => 'Статус невідомий',
-          },
-        );
-        await preferences.setString(
-          'flutter.widget_next_change',
-          primarySnapshot.nextChange == null
-              ? 'Наступної зміни немає'
-              : 'Зміна о ${primarySnapshot.nextChange!.time}',
-        );
-        await preferences.setString(
-          'flutter.widget_detail',
-          'Підчерга ${primarySnapshot.subqueue}',
-        );
+        await saveWidgetData(preferences, primarySnapshot, waterSnapshot);
       }
       return true;
     } on Exception {

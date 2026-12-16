@@ -1,66 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget design: Віджети/*.png (Figma). Texts and colors are set in ScheduleWidgetProvider. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:gravity="center"
     android:padding="12dp"
     android:background="@drawable/widget_background">
-    <LinearLayout
+    <TextClock
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:format24Hour="HH:mm"
+        android:format12Hour="HH:mm"
+        android:gravity="center"
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:textColor="#FFFFFF"
+        android:textSize="30sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="18sp"
+        android:autoSizeMaxTextSize="44sp"
+        android:autoSizeStepGranularity="1sp" />
+    <TextClock
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical">
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format24Hour="HH:mm"
-            android:format12Hour="hh:mm"
-            android:textColor="#F4F6FC"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+        android:format24Hour="EEE, d MMM"
+        android:format12Hour="EEE, d MMM"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="#C8CDD6"
+        android:textSize="13sp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
         <TextView
             android:id="@+id/widget_status"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_weight="1.5"
+            android:gravity="end|bottom"
+            android:maxLines="1"
+            android:includeFontPadding="false"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeMaxTextSize="20sp"
+            android:autoSizeStepGranularity="1sp" />
+        <TextView
+            android:id="@+id/widget_countdown"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:textColor="#F4F6FC"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-        <ImageButton
-            android:id="@+id/widget_refresh"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Оновити графік"
-            android:src="@android:drawable/ic_popup_sync" />
+            android:layout_marginStart="6dp"
+            android:gravity="start|bottom"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="1sp" />
     </LinearLayout>
-    <TextView
-        android:id="@+id/widget_next_change"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:textColor="#F4F6FC"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-    <TextView
-        android:id="@+id/widget_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textColor="#BCC6DA"
-        android:textSize="12sp" />
     <ImageView
         android:id="@+id/widget_timeline"
         android:layout_width="match_parent"
-        android:layout_height="22dp"
-        android:layout_marginTop="8dp"
-        android:scaleType="fitXY"
-        android:contentDescription="Графік відключень" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:scaleType="fitCenter"
+        android:contentDescription="Графік світла і води на добу" />
     <TextView
-        android:id="@+id/widget_updated"
+        android:id="@+id/widget_water"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:textColor="#91A0BB"
-        android:textSize="10sp" />
+        android:layout_marginTop="2dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp" />
 </LinearLayout>

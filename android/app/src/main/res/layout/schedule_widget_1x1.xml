@@ -1,39 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Widget design: Віджети/*.png (Figma). Texts and colors are set in ScheduleWidgetProvider. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
     android:padding="8dp"
     android:background="@drawable/widget_background">
-    <TextClock
-        android:id="@+id/widget_clock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:format24Hour="HH:mm"
-        android:format12Hour="hh:mm"
-        android:textColor="#F4F6FC"
-        android:textSize="26sp"
-        android:textStyle="bold" />
-    <TextView
-        android:id="@+id/widget_next_change"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/widget_clock"
-        android:layout_marginTop="3dp"
-        android:gravity="center"
-        android:maxLines="2"
-        android:text="Відкрийте застосунок"
-        android:textColor="#F4F6FC"
-        android:textSize="11sp"
-        android:textStyle="bold" />
-    <ImageButton
-        android:id="@+id/widget_refresh"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentBottom="true"
-        android:background="@android:color/transparent"
-        android:contentDescription="Оновити графік"
-        android:src="@android:drawable/ic_popup_sync" />
-</RelativeLayout>
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:contentDescription="Стан світла"
+        android:src="@drawable/ic_widget_plug" />
+</LinearLayout>

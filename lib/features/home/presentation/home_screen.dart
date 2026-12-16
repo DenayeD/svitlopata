@@ -12,50 +12,25 @@ import 'package:svitlopata/features/places/presentation/add_location_screen.dart
 import 'package:svitlopata/features/places/providers/place_providers.dart';
 import 'package:svitlopata/features/notifications/providers/notification_providers.dart';
 import 'package:svitlopata/features/schedule/data/models/schedule_snapshot.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:svitlopata/features/schedule/data/schedule_repository.dart';
+import 'package:svitlopata/features/schedule/data/widget_data.dart';
 import 'package:svitlopata/features/schedule/providers/schedule_display_provider.dart';
 import 'package:timezone/timezone.dart' as timezone;
 
 const _widgetChannel = MethodChannel('svitlopata/widget');
 
-Future<void> _updateHomeWidget(ScheduleSnapshot snapshot) async {
-  final status = switch (snapshot.statusCode) {
-    ScheduleStatus.on => 'Світло є',
-    ScheduleStatus.off => 'Світла немає',
-    ScheduleStatus.unpublished => 'Графік не опубліковано',
-    ScheduleStatus.unknown => 'Статус невідомий',
-  };
-  final nextChange = snapshot.nextChange == null
-      ? 'Наступної зміни немає'
-      : switch (snapshot.nextChange!.status) {
-          ScheduleStatus.off => 'Вимкнення о ${snapshot.nextChange!.time}',
-          ScheduleStatus.on => 'Відновлення о ${snapshot.nextChange!.time}',
-          _ => 'Наступна зміна о ${snapshot.nextChange!.time}',
-        };
-  final totalHours = snapshot.totalOutageMinutes ~/ 60;
-  final totalMinutes = snapshot.totalOutageMinutes % 60;
-  final duration = totalHours == 0
-      ? '$totalMinutes хв'
-      : '$totalHours год ${totalMinutes.toString().padLeft(2, '0')} хв';
-  final timeline = snapshot.intervals
-      .map(
-        (interval) =>
-            '${interval.startMinute}:${interval.endMinute}',
-      )
-      .join(',');
-  final fetched = snapshot.fetchedAt.toLocal();
-  final updated =
-      '${fetched.day.toString().padLeft(2, '0')}.${fetched.month.toString().padLeft(2, '0')} '
-      '${fetched.hour.toString().padLeft(2, '0')}:${fetched.minute.toString().padLeft(2, '0')}';
-
+Future<void> _updateHomeWidget(
+  ScheduleSnapshot snapshot,
+  ScheduleSnapshot? water,
+) async {
+  // The widget computes "now" itself, so only today's schedule belongs there.
+  if (snapshot.date != scheduleDateKey(kyivDateForDay(0))) {
+    return;
+  }
+  await saveWidgetData(await SharedPreferences.getInstance(), snapshot, water);
   try {
-    await _widgetChannel.invokeMethod<void>('update', {
-      'status': status,
-      'nextChange': nextChange,
-      'detail': 'Підчерга ${snapshot.subqueue} · Відключень: $duration',
-      'updated': updated,
-      'timeline': timeline,
-    });
+    await _widgetChannel.invokeMethod<void>('update');
   } on PlatformException {
     // The widget is optional on platforms where the Android channel is unavailable.
   } on MissingPluginException {
@@ -175,6 +150,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         date: query.date,
       );
       await rescheduleLocalNotifications(ref);
+      ScheduleSnapshot? water;
+      try {
+        water = (await repository.refresh(
+          subqueue: waterSubqueue,
+          date: query.date,
+        )).snapshot;
+        ref.invalidate(
+          scheduleDisplayProvider((subqueue: waterSubqueue, date: query.date)),
+        );
+      } on Exception {
+        // Water row is secondary: the light schedule is already refreshed.
+      }
+      unawaited(_updateHomeWidget(display.snapshot, water));
       if (mounted) {
         setState(() {
           _manualOverrideQuery = query;
@@ -412,18 +400,30 @@ class _SchedulePanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final waterQuery = (subqueue: waterSubqueue, date: query.date);
+    final water = ref.watch(scheduleDisplayProvider(waterQuery)).value?.snapshot;
     ref.listen<AsyncValue<ScheduleDisplay>>(scheduleDisplayProvider(query), (
       previous,
       next,
     ) {
       if (next is AsyncData<ScheduleDisplay>) {
         unawaited(rescheduleLocalNotifications(ref));
-        unawaited(_updateHomeWidget(next.value.snapshot));
+        unawaited(_updateHomeWidget(next.value.snapshot, water));
+      }
+    });
+    ref.listen<AsyncValue<ScheduleDisplay>>(scheduleDisplayProvider(waterQuery), (
+      previous,
+      next,
+    ) {
+      final light = displayOverride ?? ref.read(scheduleDisplayProvider(query)).value;
+      if (next is AsyncData<ScheduleDisplay> && light != null) {
+        unawaited(_updateHomeWidget(light.snapshot, next.value.snapshot));
       }
     });
     if (displayOverride != null) {
       return _ScheduleCard(
         display: displayOverride!,
+        water: water,
         dayOffset: dayOffset,
         onDayChanged: onDayChanged,
       );
@@ -443,6 +443,7 @@ class _SchedulePanel extends ConsumerWidget {
       ),
       data: (display) => _ScheduleCard(
         display: display,
+        water: water,
         dayOffset: dayOffset,
         onDayChanged: onDayChanged,
       ),
@@ -453,11 +454,13 @@ class _SchedulePanel extends ConsumerWidget {
 class _ScheduleCard extends StatelessWidget {
   const _ScheduleCard({
     required this.display,
+    required this.water,
     required this.dayOffset,
     required this.onDayChanged,
   });
 
   final ScheduleDisplay display;
+  final ScheduleSnapshot? water;
   final int dayOffset;
   final ValueChanged<int> onDayChanged;
 
@@ -533,9 +536,21 @@ class _ScheduleCard extends StatelessWidget {
             const SizedBox(height: 18),
             _ScheduleTimeline(
               intervals: schedule.intervals,
+              waterIntervals: water?.intervals,
               now: now,
               showCurrentTime: isToday,
             ),
+            if (isToday && water != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                switch (water!.statusAtMinute(currentMinute)) {
+                  ScheduleStatus.on => 'Вода: є',
+                  ScheduleStatus.off => 'Вода: планове відключення',
+                  _ => 'Вода: графік невідомий',
+                },
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
             const SizedBox(height: 18),
             Text(
               schedule.intervals.isEmpty
@@ -626,28 +641,33 @@ class _ScheduleCard extends StatelessWidget {
 class _ScheduleTimeline extends StatelessWidget {
   const _ScheduleTimeline({
     required this.intervals,
+    required this.waterIntervals,
     required this.now,
     required this.showCurrentTime,
   });
 
   final List<ScheduleInterval> intervals;
+  final List<ScheduleInterval>? waterIntervals;
   final DateTime now;
   final bool showCurrentTime;
 
   @override
   Widget build(BuildContext context) {
     final time = formatMinute(now.hour * 60 + now.minute);
-    final intervalsText = intervals.isEmpty
+    String describe(List<ScheduleInterval> items) => items.isEmpty
         ? 'немає'
-        : intervals
+        : items
               .map(
                 (item) =>
                     '${formatMinute(item.startMinute)}–${formatMinute(item.endMinute)}',
               )
               .join(', ');
+    final water = waterIntervals;
     return Semantics(
       label:
-          'Шкала на 24 години. Зараз $time. Інтервали відключення: $intervalsText.',
+          'Шкала на 24 години. Зараз $time. '
+          'Інтервали відключення світла: ${describe(intervals)}.'
+          '${water == null ? '' : ' Вода відсутня: ${describe(water)}.'}',
       child: Column(
         children: [
           Row(
@@ -664,21 +684,27 @@ class _ScheduleTimeline extends StatelessWidget {
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            height: 112,
+            height: water == null ? 76 : 96,
             child: CustomPaint(
               painter: _ScheduleTimelinePainter(
                 intervals: intervals,
+                waterIntervals: water,
                 currentMinute: now.hour * 60 + now.minute,
                 showCurrentTime: showCurrentTime,
               ),
             ),
           ),
           const SizedBox(height: 8),
-          const Wrap(
+          Wrap(
             spacing: 18,
+            runSpacing: 6,
             children: [
-              _TimelineLegend(color: Color(0xFF69D7A5), label: 'Світло є'),
-              _TimelineLegend(color: Color(0xFFFF7B7B), label: 'Відключення'),
+              const _TimelineLegend(color: _lightOnColor, label: 'Світло є'),
+              const _TimelineLegend(color: _lightOffColor, label: 'Світла немає'),
+              if (water != null) ...const [
+                _TimelineLegend(color: _waterOnColor, label: 'Вода є'),
+                _TimelineLegend(color: _waterOffColor, label: 'Води немає'),
+              ],
             ],
           ),
         ],
@@ -687,128 +713,135 @@ class _ScheduleTimeline extends StatelessWidget {
   }
 }
 
+// Colors from the widget design (Віджети/*.png).
+const _lightOnColor = Color(0xFF2AFF7B);
+const _lightOffColor = Color(0xFFFF5659);
+const _waterOnColor = Color(0xFF2AD8FF);
+const _waterOffColor = Color(0xFF8D8D8D);
+const _nowColor = Color(0xFFF6FF00);
+
 class _ScheduleTimelinePainter extends CustomPainter {
   const _ScheduleTimelinePainter({
     required this.intervals,
+    required this.waterIntervals,
     required this.currentMinute,
     required this.showCurrentTime,
   });
 
   final List<ScheduleInterval> intervals;
+  final List<ScheduleInterval>? waterIntervals;
   final int currentMinute;
   final bool showCurrentTime;
 
-  static const _onColor = Color(0xFF69D7A5);
-  static const _offColor = Color(0xFFFF7B7B);
   static const _textColor = Color(0xFFC8D5EA);
 
   @override
   void paint(Canvas canvas, Size size) {
     const horizontalInset = 12.0;
-    const trackTop = 42.0;
-    const trackHeight = 24.0;
+    const trackTop = 26.0;
+    final water = waterIntervals;
+    final rowHeight = water == null ? 24.0 : 20.0;
     final trackLeft = horizontalInset;
     final trackWidth = math.max(0.0, size.width - horizontalInset * 2);
-    final trackRect = Rect.fromLTWH(
-      trackLeft,
-      trackTop,
-      trackWidth,
-      trackHeight,
-    );
-    final trackRRect = RRect.fromRectAndRadius(
-      trackRect,
-      const Radius.circular(8),
-    );
+    final trackBottom = trackTop + rowHeight * (water == null ? 1 : 2);
+    double xOf(int minute) => trackLeft + trackWidth * minute / 1440;
+
     canvas.save();
-    canvas.clipRRect(trackRRect);
-    canvas.drawRect(trackRect, Paint()..color = _onColor);
-    for (final interval in intervals) {
-      final start = trackLeft + trackWidth * interval.startMinute / 1440;
-      final end = trackLeft + trackWidth * interval.endMinute / 1440;
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(trackLeft, trackTop, trackLeft + trackWidth, trackBottom),
+        const Radius.circular(8),
+      ),
+    );
+    void drawRow(
+      List<ScheduleInterval> items,
+      double top,
+      Color onColor,
+      Color offColor,
+    ) {
+      final bottom = top + rowHeight;
       canvas.drawRect(
-        Rect.fromLTRB(start, trackTop, end, trackTop + trackHeight),
-        Paint()..color = _offColor,
+        Rect.fromLTRB(trackLeft, top, trackLeft + trackWidth, bottom),
+        Paint()..color = onColor,
       );
-      final boundaries = <double>[
-        if (interval.startMinute > 0) start,
-        if (interval.endMinute < 1440) end,
-      ];
-      for (final boundary in boundaries) {
-        canvas.drawLine(
-          Offset(boundary, trackTop - 5),
-          Offset(boundary, trackTop + trackHeight + 5),
-          Paint()
-            ..color = Colors.white.withValues(alpha: 0.9)
-            ..strokeWidth = 1.5,
+      for (final interval in items) {
+        canvas.drawRect(
+          Rect.fromLTRB(xOf(interval.startMinute), top, xOf(interval.endMinute), bottom),
+          Paint()..color = offColor,
         );
       }
     }
+
+    drawRow(intervals, trackTop, _lightOnColor, _lightOffColor);
+    if (water != null) {
+      drawRow(water, trackTop + rowHeight, _waterOnColor, _waterOffColor);
+    }
     canvas.restore();
 
-    final labels = <({double x, String text, bool above})>[];
-    for (final interval in intervals) {
-      for (final boundary in [
-        (minute: interval.startMinute, above: true),
-        (minute: interval.endMinute, above: false),
-      ]) {
-        if (boundary.minute <= 0 || boundary.minute >= 1440) {
+    final tickPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.9)
+      ..strokeWidth = 1.2;
+    List<int> boundaries(List<ScheduleInterval> items) => {
+      for (final interval in items) ...[interval.startMinute, interval.endMinute],
+    }.where((minute) => minute > 0 && minute < 1440).toList()..sort();
+
+    void drawLabels(List<int> minutes, {required bool above}) {
+      var lastRight = double.negativeInfinity;
+      for (final minute in minutes) {
+        final x = xOf(minute);
+        canvas.drawLine(
+          Offset(x, above ? trackTop - 5 : trackBottom - rowHeight),
+          Offset(x, above ? trackTop + rowHeight : trackBottom + 5),
+          tickPaint,
+        );
+        final text = TextPainter(
+          text: TextSpan(
+            text: formatMinute(minute),
+            style: const TextStyle(
+              color: _textColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final labelX = (x - text.width / 2).clamp(
+          trackLeft,
+          trackLeft + trackWidth - text.width,
+        );
+        // Skip a label that would overlap the previous one; the tick still shows.
+        if (labelX < lastRight + 2) {
           continue;
         }
-        final x = trackLeft + trackWidth * boundary.minute / 1440;
-        labels.add((
-          x: x,
-          text: formatMinute(boundary.minute),
-          above: boundary.above,
-        ));
+        lastRight = labelX + text.width;
+        text.paint(
+          canvas,
+          Offset(labelX, above ? trackTop - 21 : trackBottom + 7),
+        );
       }
     }
-    labels.sort((left, right) => left.x.compareTo(right.x));
-    for (var index = 0; index < labels.length; index++) {
-      final label = labels[index];
-      final text = TextPainter(
-        text: TextSpan(
-          text: label.text,
-          style: const TextStyle(
-            color: _textColor,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final labelX = (label.x - text.width / 2).clamp(
-        trackLeft,
-        trackLeft + trackWidth - text.width,
-      );
-      text.paint(
-        canvas,
-        Offset(
-          labelX,
-          label.above ? trackTop - 22 : trackTop + trackHeight + 8,
-        ),
-      );
+
+    drawLabels(boundaries(intervals), above: true);
+    if (water != null) {
+      drawLabels(boundaries(water), above: false);
     }
 
     if (showCurrentTime) {
-      final x = trackLeft + trackWidth * currentMinute / 1440;
+      final x = xOf(currentMinute);
+      final paint = Paint()..color = _nowColor;
       canvas.drawLine(
-        Offset(x, trackTop - 12),
-        Offset(x, trackTop + trackHeight + 8),
-        Paint()
-          ..color = const Color(0xFFFFEE2F)
-          ..strokeWidth = 2.5,
+        Offset(x, trackTop - 8),
+        Offset(x, trackBottom),
+        paint..strokeWidth = 3,
       );
-      canvas.drawCircle(
-        Offset(x, trackTop - 12),
-        4,
-        Paint()..color = const Color(0xFFFFEE2F),
-      );
+      canvas.drawCircle(Offset(x, trackTop - 8), 4.5, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant _ScheduleTimelinePainter oldDelegate) =>
       oldDelegate.intervals != intervals ||
+      oldDelegate.waterIntervals != waterIntervals ||
       oldDelegate.currentMinute != currentMinute ||
       oldDelegate.showCurrentTime != showCurrentTime;
 }
