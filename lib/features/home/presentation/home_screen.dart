@@ -207,7 +207,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             locationsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _LoadError(
-                message: 'Не вдалося завантажити збережені місця.',
+                // Error text helps diagnose from a user's screenshot.
+                message: 'Не вдалося завантажити збережені місця.\n\n$error',
                 onRetry: () => ref.invalidate(savedLocationsProvider),
               ),
               data: (locations) => locations.isEmpty
