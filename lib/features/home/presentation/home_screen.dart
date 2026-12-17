@@ -61,6 +61,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         setState(() {});
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askNotificationsOnce());
+  }
+
+  // Users who already have places were never asked (or the old prompt failed).
+  Future<void> _askNotificationsOnce() async {
+    try {
+      final store = await ref.read(savedLocationStoreProvider.future);
+      final granted = await requestNotificationsAfterFirstLocation(
+        ref,
+        savedLocationCount: store.readAll().length,
+      );
+      if (granted == true) {
+        await rescheduleLocalNotifications(ref);
+      }
+    } on Exception {
+      // Settings screen still lets the user enable notifications.
+    }
   }
 
   @override

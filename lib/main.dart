@@ -143,5 +143,12 @@ void main() {
     );
   }
 
-  runApp(const ProviderScope(child: SvitlopataApp()));
+  runApp(
+    ProviderScope(
+      // Riverpod 3 retries failed providers ~10 times (40+ s of spinner), e.g. on
+      // 404 for an unpublished tomorrow schedule. Screens have their own retry button.
+      retry: (_, _) => null,
+      child: const SvitlopataApp(),
+    ),
+  );
 }

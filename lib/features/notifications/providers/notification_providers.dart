@@ -32,11 +32,12 @@ Future<bool?> requestNotificationsAfterFirstLocation(
   }
 
   final preferences = await SharedPreferences.getInstance();
-  if (preferences.getBool('notification_permission_prompted') ?? false) {
+  // v2: the first prompt in 1.2.0 and earlier failed (icon stripped from release build).
+  if (preferences.getBool('notification_permission_prompted_v2') ?? false) {
     return null;
   }
   final recorded = await preferences.setBool(
-    'notification_permission_prompted',
+    'notification_permission_prompted_v2',
     true,
   );
   if (!recorded) {
