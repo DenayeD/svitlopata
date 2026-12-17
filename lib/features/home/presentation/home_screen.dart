@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:svitlopata/features/schedule/data/schedule_repository.dart';
 import 'package:svitlopata/features/schedule/data/widget_data.dart';
 import 'package:svitlopata/features/schedule/providers/schedule_display_provider.dart';
+import 'package:svitlopata/features/update/app_update.dart';
 import 'package:timezone/timezone.dart' as timezone;
 
 const _widgetChannel = MethodChannel('svitlopata/widget');
@@ -61,7 +62,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         setState(() {});
       }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askNotificationsOnce());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _askNotificationsOnce();
+      if (mounted) await offerUpdateIfAvailable(context);
+    });
   }
 
   // Users who already have places were never asked (or the old prompt failed).
